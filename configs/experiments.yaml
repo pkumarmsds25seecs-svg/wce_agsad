@@ -1,0 +1,127 @@
+# Master configuration for CS867 WCE Distillation Project
+# Update `paths` to match your Colab / Kaggle mount directories.
+
+paths:
+  output_dir: "./runs"
+  kvasir:
+    root_dir: "/kaggle/input/kvasir-capsule/labelled_images"
+    metadata_csv: "/kaggle/input/kvasir-capsule/metadata.csv"
+    split_0_csv: "/kaggle/input/kvasir-capsule/split_0.csv"
+    split_1_csv: "/kaggle/input/kvasir-capsule/split_1.csv"
+  see_ai:
+    images_dir: "/kaggle/input/kyucapsule/images"
+    labels_dir: "/kaggle/input/kyucapsule/labels"
+    # REQUIRED: Point to SEE-AI's Kaggle data.yaml (or classes.txt) so YOLO IDs are never guessed
+    classes_file: "/kaggle/input/kyucapsule/data.yaml"
+  cv2024_test:
+    # IMPORTANT: Point ONLY to the held-out AIIMS Delhi test split (4,385 frames).
+    # Never point to CV2024 train or validation splits (they contain Kvasir-Capsule frames).
+    root_dir: "/kaggle/input/capsule-vision-2024-test/test"
+    labels_csv: null  # Optional CSV with columns [filename, label]; if null, uses ImageFolder subdirs
+
+models:
+  teacher_name: "vit_base_patch14_reg4_dinov2.lvd142m"
+  student_name: "tiny_vit_5m_224.dist_in22k_ft_in1k"
+  img_size: 224
+  num_classes: 11  # Official Kvasir-Capsule evaluable classes
+
+training:
+  batch_size: 64
+  num_workers: 4
+  amp: true
+  weight_decay: 0.05
+  grad_clip: 1.0
+  # Fraction of training-fold videos held out as a video-disjoint internal validation split.
+  # On the real folds this split contains only 5-6 of the 11 classes, so it is used for
+  # MONITORING only unless checkpoint_selection is set to "internal_val".
+  internal_val_video_fraction: 0.15
+  # "last" (default): evaluate the final epoch of the fixed schedule (teacher: final epoch of
+  # each stage). "internal_val": evaluate the best internal-val macro-F1 epoch (reference).
+  checkpoint_selection: "last"
+  # Distillation teacher, pre-declared and used for BOTH folds: "lpft" or "frozen".
+  # Week 2/3 scripts read this (override with BEST_TEACHER_MODE=... if you must).
+  teacher_mode: "lpft"
+  # Teacher settings
+  teacher_lp_epochs: 10
+  teacher_lp_lr: 1.0e-3
+  teacher_ft_epochs: 8
+  teacher_ft_backbone_lr: 1.0e-5
+  teacher_ft_head_lr: 2.0e-4
+  # Student settings
+  student_epochs: 20
+  student_lr: 3.0e-4
+  warmup_epochs: 2
+  # Logit adjustment (Menon et al., ICLR 2021)
+  logit_adj_tau: 1.0
+  # Distillation hyperparameters
+  kd_temperature: 4.0
+  lambda_ce: 1.0
+  lambda_kl: 1.0
+  lambda_feat: 2.0
+  cb_kl_gamma: 0.35  # Inverse-frequency KL weighting exponent: w_y = p_y^(-gamma)
+  aug_severity: "medium"  # light | medium | strong (for Week-3 ablation)
+
+experiments:
+  E0:
+    description: "Baseline TinyViT-5M with standard Cross-Entropy (geometric aug only)"
+    use_logit_adj: false
+    use_device_aug: false
+    use_teacher: false
+    asymmetric_views: false
+    spatial_patch_kd: false
+    use_attention_weights: false
+    use_class_balanced_kl: false
+  E1:
+    description: "Control: TinyViT-5M + Logit-Adjusted CE + Device-Shift Aug (no teacher)"
+    use_logit_adj: true
+    use_device_aug: true
+    use_teacher: false
+    asymmetric_views: false
+    spatial_patch_kd: false
+    use_attention_weights: false
+    use_class_balanced_kl: false
+  E2:
+    description: "Standard symmetric KD (both see shifted view, global cosine + KL + LA-CE)"
+    use_logit_adj: true
+    use_device_aug: true
+    use_teacher: true
+    asymmetric_views: false
+    spatial_patch_kd: false
+    use_attention_weights: false
+    use_class_balanced_kl: false
+  E3:
+    description: "Asymmetric view KD (teacher clean, student shifted, global cosine + KL + LA-CE)"
+    use_logit_adj: true
+    use_device_aug: true
+    use_teacher: true
+    asymmetric_views: true
+    spatial_patch_kd: false
+    use_attention_weights: false
+    use_class_balanced_kl: false
+  E4:
+    description: "Proposed AGSAD: Asymmetric + Attention-Weighted 7x7 Patch Cosine + Class-Balanced KL"
+    use_logit_adj: true
+    use_device_aug: true
+    use_teacher: true
+    asymmetric_views: true
+    spatial_patch_kd: true
+    use_attention_weights: true
+    use_class_balanced_kl: true
+  E4_no_attn:
+    description: "Fold-0 ablation: E4 with uniform 7x7 patch weights (no teacher attention)"
+    use_logit_adj: true
+    use_device_aug: true
+    use_teacher: true
+    asymmetric_views: true
+    spatial_patch_kd: true
+    use_attention_weights: false
+    use_class_balanced_kl: true
+  E4_no_cbkl:
+    description: "Fold-0 ablation: E4 with unweighted KL (no class-balanced KL)"
+    use_logit_adj: true
+    use_device_aug: true
+    use_teacher: true
+    asymmetric_views: true
+    spatial_patch_kd: true
+    use_attention_weights: true
+    use_class_balanced_kl: false
