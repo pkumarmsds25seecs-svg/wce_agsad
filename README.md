@@ -56,6 +56,14 @@ python tests/test_pipeline_no_torch.py
    ```bash
    python scripts/aggregate_results.py --config configs/experiments.yaml
    ```
+5. Generate the qualitative figures (CPU or GPU; needs all three datasets and the trained checkpoints):
+   ```bash
+   python scripts/generate_qualitative_results.py \
+     --config configs/experiments.yaml \
+     --runs-dir runs \
+     --out-dir qualitative_results
+   ```
+   See [Section 4](#4-qualitative-results) for the required checkpoints and outputs.
 
 ### Option B: Kaggle (`GPU T4 x2`)
 1. Attach 4 Kaggle Input Datasets: this repository, Kvasir-Capsule, `capsuleyolo/kyucapsule`, and the held-out AIIMS CV2024 test split.
@@ -67,3 +75,28 @@ python tests/test_pipeline_no_torch.py
    - `notebooks/cv-project-paper-extras.ipynb` (light-severity controls, Pointing Game comparison & `MobileNetV3-Large` baseline)
 
 See `notebooks/KAGGLE_RUN_GUIDE.md` for full Kaggle setup steps.
+
+## 4. Qualitative Results
+
+`scripts/generate_qualitative_results.py` saves three PNG panels to `--out-dir`:
+
+| File | Shows |
+|---|---|
+| `qualitative_device_shift_views.png` | One Kvasir frame: clean view vs. light, medium and strong device shift |
+| `qualitative_kvasir_gradcam_bboxes.png` | Kvasir lesions with ground-truth boxes: teacher attention vs. E0 and AGSAD (E4-light) Grad-CAM |
+| `qualitative_zero_shot_external.png` | SEE-AI and AIIMS CV2024 zero-shot predictions (E0 vs. AGSAD) with AGSAD Grad-CAM |
+
+Required checkpoints in `--runs-dir` (`<F>` is `--fold`, `0` by default):
+- `T_lpft_fold<F>_seed42/final.pt`
+- `E0_fold<F>_seed42/final.pt`
+- `E4_fold<F>_seed42_sev-light/final.pt`
+
+On Kaggle, run it after the notebooks with the generated config:
+```bash
+python scripts/generate_qualitative_results.py \
+  --config /kaggle/working/experiments_kaggle.yaml \
+  --runs-dir /kaggle/working/runs \
+  --out-dir /kaggle/working/qualitative_results
+```
+
+> **Note:** The Grad-CAM and zero-shot examples are not random samples. The script favors frames that AGSAD classifies correctly and E0 misses, so use the tables from `aggregate_results.py` to compare the models.
